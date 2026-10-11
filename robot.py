@@ -244,7 +244,7 @@ async def main():
     print("starting...")
     robot = Robot(port.B, port.A)
     await robot.start()
-    await robot.program5()
+    await robot.program4()
     await robot.stop()
 
 runloop.run(main())
