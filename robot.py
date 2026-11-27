@@ -1,4 +1,4 @@
-# LEGO slot:1 autostart
+# LEGO slot:3 autostart
 import math
 import motor
 import motor_pair
@@ -217,6 +217,14 @@ class Robot:
         # retune lead_coeff to if it isn't.
         print(f"turn done: heading at stop = {settled_heading:.1f} err={error:.1f} coast={coast:.1f} lead={exit_lead:.1f}")
 
+    async def reverse(self, degrees = 100, speedA = 400, speedB = 400):
+        motor.run_for_degrees(port.A, degrees*-1, speedA)
+        await motor.run_for_degrees(port.B, degrees, speedB)
+
+    async def motorturn(self, degrees = 100, speed = 400):
+            motor.run_for_degrees(port.A, degrees, speed)
+            await motor.run_for_degrees(port.B, degrees, speed)
+
     async def program0(self):
         await self.drive(distance_cm=20, speed = 800)
         await self.turn(90, speed = 600)
@@ -245,82 +253,107 @@ class Robot:
         motor.run_for_degrees(port.A, -1700, 800)
         await motor.run_for_degrees(port.B, 1700, 800)
     async def program1(self):
-        await self.rotate_accessory(port.C, degrees=-120, speed = 600)
         await self.drive(distance_cm=20, speed = 800)
-        await self.turn(45, speed = 400)
-        await self.drive(distance_cm=50, speed = 800)
-        await self.turn(0, speed = 350)
+        "Drive away from home base"
+        await self.turn(45, speed = 700)
+        "turn towards destination"
+        await self.drive(distance_cm=48, speed = 800)
+        "drive towards destination"
+        await self.turn(-1, speed = 450)
+        "turn to tree"
         # await self.drive(distance_cm=-2, speed = 700)
         # await self.turn(3, speed = 600)
         await runloop.sleep_ms(100) 
-        await self.drive(distance_cm=18, speed = 700)
-        await self.drive(distance_cm=-5, speed = 700)
-        await self.turn(0, speed = 600)
-        await self.drive(distance_cm=7,, speed = 700)
-        await runloop.sleep_ms(1000)
-        await self.rotate_accessory(port.C, degrees=100)
-        await self.rotate_accessory(port.C, degrees=-220)
-        await self.turn(0, speed = 600)
-        await self.rotate_accessory(port.C, degrees=50)
+        await self.drive(distance_cm=18, speed = 800)
+        await self.reverse(-100, 800)
+        "go forward to tree"
         await self.rotate_accessory(port.D, degrees=250)
-        await self.drive(distance_cm=-13, speed = 700)
+        "move thing to bring vine down"
+        await self.drive(distance_cm=-19, speed = 700)
+        "go backwards out of tree"
         await self.rotate_accessory(port.D, degrees=-250)
+        "drop vine"
         await self.turn(45, speed = 900)
+        "turn towards home base"
         await runloop.sleep_ms(5)
-        await self.drive(distance_cm=-18, speed = 700)
-        motor.run_for_degrees(port.A, -1200, 800)
-        await motor.run_for_degrees(port.B, 1200, 800)
+        await self.reverse(degrees = 1700, speedA = 700, speedB = 900)
+        "go back to home"
 
     async def program2(self):
-        await self.drive(distance_cm=46, speed = 800)
-        motor.run_for_degrees(port.A, 100, 800)
-        await motor.run_for_degrees(port.B, -100, 800)
-        await self.turn(0, speed = 800)
-        await self.drive(distance_cm=-44, speed = 800)
+        await self.drive(distance_cm=39, speed = 800)
+        "go forward to rock"
+        await self.drive(distance_cm=-39, speed = 800)
+        "go back to home"
 
     async def program3(self):
-        await self.rotate_accessory(port.C, degrees=-120, speed = 1000)
-        await self.drive(distance_cm=72, speed = 600)
-        await self.turn(-33, speed = 600)
-        await self.drive(distance_cm=17, speed = 600)
+        await self.rotate_accessory(port.C, degrees=-140, speed = 1000)
+        "lift up attachment"
+        await self.drive(distance_cm=72, speed = 800)
+        "go forward to leafs"
+        await self.turn(-34, speed = 600)
+        "turn towards leafs"
+        await self.drive(distance_cm=4, speed = 800)
+        "go forward to pickup leafs"
         await self.rotate_accessory(port.C, degrees=-200, speed = 1000)
-        await self.drive(distance_cm=-13, speed = 600)
-        await self.turn(18, speed = 600)
-        await self.drive(distance_cm=10, speed = 600)
-        await self.turn(0, speed = 600)
+        "pickup leafs"
+        await self.drive(distance_cm=-8, speed = 800)
+        "go back from leafs"
+        await self.turn(-1, speed = 600)
+        "turn to roots"
+        await self.drive(distance_cm=10, speed = 800)
+        "go forward to roots"
+        await self.rotate_accessory(port.D, degrees=300, speed = 1000)
+        "turn the attachment and lift the roots"
         ##
         #
         #
         #
-        await self.drive(distance_cm=-83, speed = 600)
+        await self.drive(distance_cm=-7, speed = 800)
+        "turning to go back to home"
+        await self.reverse(degrees = 1700, speedA = 900, speedB = 700)
+        "go back to home"
     async def program4(self):
         await self.drive(distance_cm=4, speed = 600)
+        "go a bit forward slightly out of home base"
         await self.turn(43, speed = 600)
+        "turn to seeds"
         await self.drive(distance_cm=42, speed = 1000)
+        "go to seeds"
         motor.run_for_degrees(port.D, 180, 180)
         await self.drive(distance_cm=-5, speed=300)
+        "pick seed up and comeback"
         await self.drive(distance_cm=-35, speed=700)
+        "comeback fully"
+        motor.run_for_degrees(port.D, 380, 880)
+        "lift arm up for next mission"
         await self.turn(90, speed = 600)
-        await self.drive(distance_cm=-4, speed=700)
+        "turn for next mssion"
+        
+        
 
     async def program5(self):
         await self.drive(distance_cm=59, speed = 1000)
+        "drive with drone"
         # await self.turn(-52, speed = 600)
         # await self.drive(distance_cm=1, speed = 400)
         # await self.drive(distance_cm=-1, speed = 400)
         #await self.turn(52, speed = 450)
         #await self.motorturn(degrees = 300, velocity = 420)
-        motor.run_for_degrees(port.A, 150, 920)
-        await motor.run_for_degrees(port.B, 150, 920)
+        motor.run_for_degrees(port.A, 175, 920)
+        await motor.run_for_degrees(port.B, 175, 920)
+        "slam it full speed"
         # await self.drive(distance_cm=-3, speed = 400)
         # await motor.run_for_degrees(port.A, 100, 420)
         # await self.drive(distance_cm=1, speed = 400)
         await runloop.sleep_ms(1)
         #await motor.run_for_degrees(port.A, -270, 420)
         await motor.run_for_degrees(port.B, -220, 250)
+        "turn to comeback"
         await self.turn(0, speed = 1000)
+        "straighten to comeback"
         # await motor.run_for_degrees(port.A, -160, 420)
         await self.drive(distance_cm=-70, speed = 1000)
+        "comeback"
 
     async def program6(self):
         # await self.drive(distance_cm=20, speed = 400)
@@ -335,53 +368,147 @@ class Robot:
         # await self.turn(-70, speed = 600)
         # motor.run_for_degrees(port.A, 300, 3070)
         # await motor.run_for_degrees(port.B, -300, 300)
-        await self.drive(distance_cm=10, speed = 600)
-        await self.turn(77, speed = 600)
-        await self.drive(distance_cm=96, speed = 600)
+        await self.drive(distance_cm = 9, speed = 800)
+        "go forward a bit"
+        await self.turn(83, speed = 600)
+        "turn to the lidar"
+        await self.drive(distance_cm=70, speed = 800)
+        "drive till a bit before the lidar"
+        await self.turn(49, speed = 600)
+        "turn to the habitat"
+        await self.drive(distance_cm=30, speed = 800)
+        "drive to the habitat"
+        await self.turn(35, speed = 800)
+        "get aligned for the leaves and mushroom thing"
+        await self.rotate_accessory (port.D, degrees=-200)
+        "drop the animal"
+        await self.drive(distance_cm=45, speed = 800)
+        "go forward to the leaves and mushroom thing"
         await self.turn(33, speed = 600)
-        await self.drive(distance_cm=60, speed = 600)
-        await self.rotate_accessory(port.D, degrees=320)
-        await self.drive(distance_cm=-7, speed = 600)
+        "align to the leaves and mushroom thing"
+        await self.drive(distance_cm=10, speed = 800)
+        "go forward to the leaves and mushroom thing"
+        await self.rotate_accessory(port.D, degrees=250)
+        "flip mushroom thing over"
+        await self.drive(distance_cm=-10, speed = 800)
+        " go back a bit"
         await self.turn(-27, speed = 600)
-        await self.drive(distance_cm=-77, speed = 600)
-
-    async def program7(self):
-        await self.drive(distance_cm=17, speed = 600)
-        await self.turn(-25, speed = 600)
-        await self.drive(distance_cm=49, speed = 600)
-        await runloop.sleep_ms(300)
-        await self.turn(52, speed = 600)
-        await self.drive(distance_cm=29, speed = 600)
-        await runloop.sleep_ms(1500)
-        await self.drive(distance_cm=-27, speed = 600)
-        await self.turn(-25, speed = 600)
-        await self.drive(distance_cm=-70, speed = 600)
+        "align to right homebase"
+        await self.reverse(degrees = 2700, speedA = 800, speedB = 800)
+        "comeback to new homebase"
 
     async def program8(self):
-        await self.rotate_accessory(port.D, degrees=50)
-        await self.drive(distance_cm=31, speed = 600)
+        await self.drive(distance_cm=17, speed = 800)
+        "go forward a bit"
+        await self.turn(-25, speed = 700)
+        "turn to help align to architecture"
+        await self.drive(distance_cm=49, speed = 800)
+        "drive to alignment with architecture"
+        await runloop.sleep_ms(300)
+        await self.turn(51, speed = 700)
+        "turn to architecture"
+        await self.drive(distance_cm=29, speed = 700)
+        "drive to architecture"
+        await runloop.sleep_ms(1500)
+        await self.drive(distance_cm=-27, speed = 800)
+        "go back a bit"
+        await self.turn(-25, speed = 700)
+        "turn back to home"
+        await self.reverse(degrees = 1700, speedA=1000, speedB=1000)
+        "come back to home"
+
+    async def program7(self):
+        motor.run_for_degrees(port.D, 65, 600)
+        "lift arm up a bit"
+        await self.drive(distance_cm=35, speed = 650)
+        "drive to ring"
+        await motor.run_for_degrees(port.C, 320, 600)
+        "drop arm"
+        await self.drive(distance_cm= -1, speed=800)
+        "get seed"
         await self.rotate_accessory(port.D, degrees=140)
-        await self.drive(distance_cm=-17, speed = 600)
-        await self.rotate_accessory(port.D, degrees=-180)
-        await self.drive(distance_cm=-14, speed = 600)
-    async def programTest(self):
-        for degrees in (90, 45, 180, 360):
-            print(f"--- {degrees} degrees ---")
-            for _ in range(2):
-                await self.turn(degrees)
-                await runloop.sleep_ms(500)
-                await self.turn(0)
-                await runloop.sleep_ms(500)
+        "pick ring up"
+        await self.drive(distance_cm=-22, speed = 600)
+        "drive back to ring holder thing"
+        await self.rotate_accessory(port.D, degrees=-180, speed = 300)
+        "drop ring"
+        await runloop.sleep_ms(1000)
+        await self.reverse(degrees = 400, speedA=400, speedB=500)
+        "drive back to home"
+
+    async def program10(self):
+        await self.drive(distance_cm=4, speed=800)
+        await self.turn(-63, speed = 600)
+        await self.drive(distance_cm=36, speed=800)
+        await self.rotate_accessory(port.D, 250, 800)
+        await self.reverse(1000, 800)
+
+    async def program9(self):
+        motor.run_for_degrees(port.D, 300, 800)
+        await motor.run_for_degrees(port.C, -300, 800)
+        "pick arm up"
+        await self.drive(distance_cm=44, speed = 600)
+        "drive to seed dropoff"
+        motor.run_for_degrees(port.D, -300, 800)
+        await motor.run_for_degrees(port.C, 300, 800)
+        "put arm down"
+        await self.drive(distance_cm = -9, speed = 800)
+        "come back to unlock it"
+        motor.run_for_degrees(port.D, 300, 800)
+        await motor.run_for_degrees(port.C,-300, 800)
+        "pick arm up again"
+        await self.drive(distance_cm=19,speed = 800)
+        "drive up to pick the box up"
+        motor.run_for_degrees(port.D, -300, 800)
+        await motor.run_for_degrees(port.C, 300, 800)
+        "pick it up"  
+        await self.drive(distance_cm = -50, speed = 800)
+        "come back to home base"
+    
+    async def alignToColor(self, speed = 200, colorline = color.WHITE):
+        print("aligning to color...")
+        leftspeed = speed
+        rightspeed = speed
+
+        leftCount = 0
+        rightCount = 0
+
+        shouldloop = True
+        while shouldloop:
+            print("step - moving forward")
+            motor_pair.move_tank(motor_pair.PAIR_1, leftspeed, rightspeed)
+            await runloop.sleep_ms(2)
+            print("step - checking color")
+            if color_sensor.color(port.E) == colorline:
+                rightCount += 1
+            if color_sensor.color(port.F) == colorline:
+                leftCount += 1
+            if leftCount > 30:
+                leftspeed = 0
+            if rightCount > 30:
+                rightspeed = 0
+            if leftspeed == 0 and rightspeed == 0:
+                print("step - stopping")
+                shouldloop = False
+                motor_pair.stop(motor_pair.PAIR_1, stop=motor.BRAKE)
+            print("leftCount: " + str(leftCount) + " rightCount: " + str(rightCount))
+        print("aligned to color!")
+
+    async def test(self):
+        motor.run_for_degrees(port.A, 700, 800)
+        await motor.run_for_degrees(port.B, -700, 800)
+
+        "FORWARD ^"
+        "BACKWARD v"
+        await runloop.sleep_ms(1000)
+        await self.reverse(degrees = 700, speed = 800)
+        #await self.drive(distance_cm=2, speed = 200)
 
 async def main():
     print("starting...")
     robot = Robot(port.B, port.A)
     await robot.start()
-<<<<<<< HEAD
-    await robot.program4()
-=======
-    await robot.program1()
->>>>>>> 6036bdf1864444903b9f996812eb01d14c91950f
+    await robot.program3()
     await robot.stop()
 
 runloop.run(main())
