@@ -1,4 +1,4 @@
-# LEGO slot:3 autostart
+# LEGO slot:0 autostart
 import math
 import motor
 import motor_pair
@@ -128,93 +128,62 @@ class Robot:
                             - abs(motor.relative_position(self._right_port)))
         print(f"drive done: heading at stop = {self.heading():.1f} L-R={left_minus_right}")
 
-    async def turn(self, degrees, speed=200, kp=5.0, min_speed=100,
+    async def newturn(self, degrees, speed=200, kp=5.0, ki=0.05, kd=1.0, min_speed=100,
                    tolerance=0.3, timeout_ms=4000, stop_action=motor.HOLD,
                    lead_coeff=0.0175):
-        """Spins in place by `degrees` -- positive = clockwise (right),
-        negative = counter-clockwise (left), matching heading(). Uses the gyro
-        rather than wheel rotation so wheel slip doesn't matter. Wheel speed is
-        proportional to the remaining angle, capped at `speed` and floored at
-        `min_speed` so the robot doesn't stall just short of the target.
-
-        `min_speed` is a floor, not a target, and it is deliberately high.
-        Below about 100 the rear wheels' friction stalls the robot outright a
-        couple of degrees short -- the trace shows the error frozen and
-        rate=0 while the wheels are still commanded -- and it then breaks away
-        and lurches a good two degrees past. Crawling in slowly is the one
-        thing that does not work here.
-
-        Moving at a speed it can actually sustain, the robot carries a
-        repeatable distance past the point where the loop decides to stop, so
-        the loop stops early by `lead_coeff` degrees per deg/s of wheel speed
-        instead of at a fixed band. `lead_coeff` is the number to recalibrate:
-        it's the `coast=` figure printed at the end divided by the wheel speed
-        the loop exited at, measured here at 1.75 degrees of carry at 100
-        deg/s. It shifts with the robot's weight and the mat.
-
-        One consequence of leading the stop: a turn asking for less than
-        about (tolerance + min_speed * lead_coeff) degrees, so ~2 here, is a
-        no-op. Small corrections are also where the model is weakest, since
-        the robot never reaches a steady rate. Gives up after `timeout_ms` so
-        a blocked robot can't hang the run."""
+        """Spins in place to `degrees` (absolute heading) using PID + coast lead."""
         target_yaw = degrees
         max_speed = min(abs(int(speed)), 1000)
-        loop_count = 0
-        # Ticks rather than a clock, so there's no dependency on time.ticks_ms
-        # and the bound moves with the sleep below if that ever changes.
         tick_ms = 10
         max_loops = max(1, int(timeout_ms) // tick_ms)
 
-        while True:
-            # Remaining angle, wrapped so a target past +/-180 doesn't
-            # produce a 360-degree "error". Positive = still need to go
-            # clockwise.
-            error = ((target_yaw - self.heading() + 180) % 360) - 180
-            wheel_speed = max(min_speed, min(max_speed, int(kp * abs(error))))
+        loop_count = 0
+        integral = 0.0
+        last_error = ((target_yaw - self.heading() + 180) % 360) - 180
 
-            # How far the robot will carry past the target if we stop now.
-            # Worked out before the exit test rather than after, because the
-            # speed we're about to command is what sets the carry. Once
-            # kp*error drops under min_speed the speed stops falling, so
-            # without this the last stretch runs at a fixed rate into a fixed
-            # band and the carry lands entirely in the final error.
+        while True:
+            error = ((target_yaw - self.heading() + 180) % 360) - 180
+
+            # Only accumulate I when close to target so long turns don't wind up
+            if abs(error) < 15:
+                integral = max(-200.0, min(200.0, integral + error))
+            else:
+                integral = 0.0
+
+            derivative = error - last_error
+            last_error = error
+
+            # Combine P + I + D for signed wheel velocity
+            pid_output = (kp * error) + (ki * integral) + (kd * derivative)
+
+            # Apply min_speed floor and max_speed cap while keeping direction
+            direction = 1 if pid_output >= 0 else -1
+            wheel_speed = int(max(min_speed, min(max_speed, abs(pid_output))))
+
             lead = wheel_speed * lead_coeff
             if abs(error) <= tolerance + lead:
                 exit_lead = lead
                 break
+
             if loop_count >= max_loops:
                 exit_lead = lead
-                print(f"turn: TIMED OUT after {timeout_ms}ms, err={error:.1f}")
+                print(f"turn: TIMED OUT after {timeout_ms} ms, err={error:.1f}")
                 break
 
-            if error < 0:
-                wheel_speed = -wheel_speed
-            # Clockwise = left wheel forward, right wheel backward.
-            motor_pair.move_tank(motor_pair.PAIR_1, wheel_speed, -wheel_speed,
+            signed_speed = direction * wheel_speed
+            motor_pair.move_tank(motor_pair.PAIR_1, signed_speed, -signed_speed,
                                  acceleration=5000)
 
-            # 10ms rather than 20ms: the loop can only stop within one tick
-            # of crossing the band, so a shorter tick is a tighter landing.
             await runloop.sleep_ms(tick_ms)
             loop_count += 1
 
-        # Sampled before the stop command, as close to the exit as possible,
-        # so the difference against the settled heading below is the coast and
-        # nothing else. Reading it after the stop call -- as this used to --
-        # samples the robot mid-movement and reports the moment of the break
-        # twice over, which hides the coast entirely.
         heading_at_brake = self.heading()
         motor_pair.stop(motor_pair.PAIR_1, stop=stop_action)
-
-        # Let the chassis stop rocking before believing the gyro, otherwise
-        # this reports a wobble rather than where the robot ended up.
         await runloop.sleep_ms(120)
+
         settled_heading = self.heading()
         error = ((target_yaw - settled_heading + 180) % 360) - 180
         coast = ((settled_heading - heading_at_brake + 180) % 360) - 180
-        # coast/lead is the reality check on lead_coeff: at 1.0 the carry is
-        # being predicted correctly, and coast/wheel_speed is the value to
-        # retune lead_coeff to if it isn't.
         print(f"turn done: heading at stop = {settled_heading:.1f} err={error:.1f} coast={coast:.1f} lead={exit_lead:.1f}")
 
     async def reverse(self, degrees = 100, speedA = 400, speedB = 400):
@@ -286,11 +255,10 @@ class Robot:
         "go back to home"
 
     async def program3(self):
-        await self.rotate_accessory(port.C, degrees=-140, speed = 1000)
-        "lift up attachment"
+        motor.run_for_degrees(port.C, -140, 800)
         await self.drive(distance_cm=72, speed = 800)
         "go forward to leafs"
-        await self.turn(-34, speed = 600)
+        await self.turn(-30, speed = 600)
         "turn towards leafs"
         await self.drive(distance_cm=4, speed = 800)
         "go forward to pickup leafs"
@@ -298,9 +266,9 @@ class Robot:
         "pickup leafs"
         await self.drive(distance_cm=-8, speed = 800)
         "go back from leafs"
-        await self.turn(-1, speed = 600)
+        await self.turn(0, speed = 600)
         "turn to roots"
-        await self.drive(distance_cm=10, speed = 800)
+        await self.drive(distance_cm=9, speed = 800)
         "go forward to roots"
         await self.rotate_accessory(port.D, degrees=300, speed = 1000)
         "turn the attachment and lift the roots"
@@ -310,7 +278,7 @@ class Robot:
         #
         await self.drive(distance_cm=-7, speed = 800)
         "turning to go back to home"
-        await self.reverse(degrees = 1700, speedA = 900, speedB = 700)
+        await self.reverse(degrees = 1700, speedA = 900, speedB = 800)
         "go back to home"
     async def program4(self):
         await self.drive(distance_cm=4, speed = 600)
@@ -339,8 +307,8 @@ class Robot:
         # await self.drive(distance_cm=-1, speed = 400)
         #await self.turn(52, speed = 450)
         #await self.motorturn(degrees = 300, velocity = 420)
-        motor.run_for_degrees(port.A, 175, 920)
-        await motor.run_for_degrees(port.B, 175, 920)
+        motor.run_for_degrees(port.A, 240, 990)
+        await motor.run_for_degrees(port.B, 240, 990)
         "slam it full speed"
         # await self.drive(distance_cm=-3, speed = 400)
         # await motor.run_for_degrees(port.A, 100, 420)
@@ -495,20 +463,19 @@ class Robot:
         print("aligned to color!")
 
     async def test(self):
-        motor.run_for_degrees(port.A, 700, 800)
-        await motor.run_for_degrees(port.B, -700, 800)
-
-        "FORWARD ^"
-        "BACKWARD v"
-        await runloop.sleep_ms(1000)
-        await self.reverse(degrees = 700, speed = 800)
-        #await self.drive(distance_cm=2, speed = 200)
+        await self.drive(distance_cm=10, speed=600)
+        await self.newturn(-90, 600)
+        await self.newturn(-180, 600)
+        await self.newturn(-270, 600)
+        await self.newturn(-360, 600)
+        await self.drive(distance_cm=-10, speed = 600)
+        
 
 async def main():
     print("starting...")
     robot = Robot(port.B, port.A)
     await robot.start()
-    await robot.program3()
+    await robot.test()
     await robot.stop()
 
 runloop.run(main())
